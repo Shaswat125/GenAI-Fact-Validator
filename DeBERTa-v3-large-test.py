@@ -11,35 +11,100 @@ os.environ["TRANSFORMERS_OFFLINE"] = "1"
 tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME,  local_files_only=True)
 model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, local_files_only=True)
 
-premise = """
-Paris is the capital city of France.
-"""
+test_cases = [
+    # ---------------- ENTAILMENT ----------------
+    (
+        "A man is riding a bicycle through a busy street.",
+        "A person is riding a bike."
+    ),
+    (
+        "The little girl is eating an apple.",
+        "A child is eating fruit."
+    ),
+    (
+        "John bought a brand new laptop yesterday.",
+        "John purchased a computer."
+    ),
+    (
+        "The meeting starts at 9 AM tomorrow.",
+        "The meeting is scheduled for tomorrow morning."
+    ),
+    (
+        "A chef is preparing pasta in the restaurant kitchen.",
+        "Someone is cooking food."
+    ),
 
-hypothesis = """
-France's capital is Paris.
-"""
+    # ---------------- NEUTRAL ----------------
+    (
+        "A woman is reading a book in the library.",
+        "She borrowed the book yesterday."
+    ),
+    (
+        "The dog is sleeping on the sofa.",
+        "The dog is tired."
+    ),
+    (
+        "The company announced a new smartphone.",
+        "The smartphone will become the best-selling phone."
+    ),
+    (
+        "A student is writing notes during class.",
+        "The student will score the highest marks."
+    ),
+    (
+        "A family is having dinner together.",
+        "They are celebrating a birthday."
+    ),
 
-inputs = tokenizer(
-    premise,
-    hypothesis,
-    return_tensors="pt",
-    truncation=True
-)
+    # ---------------- CONTRADICTION ----------------
+    (
+        "The car is parked outside the house.",
+        "The car is inside the garage."
+    ),
+    (
+        "Sarah is wearing a red dress.",
+        "Sarah is wearing a blue dress."
+    ),
+    (
+        "The store is open today.",
+        "The store is closed today."
+    ),
+    (
+        "A man is swimming in the ocean.",
+        "Nobody is in the water."
+    ),
+    (
+        "It is raining heavily outside.",
+        "The weather is completely dry."
+    ),
+]
 
-with torch.no_grad():
-    logits = model(**inputs).logits
+import torch
 
-scores = torch.softmax(logits, dim=1)[0]
+for i, (premise, hypothesis) in enumerate(test_cases, start=1):
 
-percentages = scores * 100
+    inputs = tokenizer(
+        premise,
+        hypothesis,
+        return_tensors="pt",
+        truncation=True
+    )
 
-for i, percentage in enumerate(percentages):
-    label = model.config.id2label[i]
-    print(f"{label}: {percentage.item():.2f}%")
+    with torch.no_grad():
+        logits = model(**inputs).logits
 
-results = {
-    model.config.id2label[i]: f"{(score * 100).item():.2f}%"
-    for i, score in enumerate(scores)
-}
+    probs = torch.softmax(logits, dim=1)[0]
 
-print(results)
+    pred_id = probs.argmax().item()
+    pred_label = model.config.id2label[pred_id]
+
+    print("=" * 70)
+    print(f"Example {i}")
+    print("Premise   :", premise)
+    print("Hypothesis:", hypothesis)
+    print(f"Prediction: {pred_label}")
+
+    for idx, label in model.config.id2label.items():
+        print(f"{label:15}: {probs[idx]:.4f}")
+
+    print('\n\n')
