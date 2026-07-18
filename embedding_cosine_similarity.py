@@ -2,8 +2,9 @@
 import os
 from sentence_transformers import SentenceTransformer
 import numpy as np
+from constants import *
 
-MODEL_NAME = "BAAI/bge-base-en-v1.5"
+
 
 def load_embedding_model():
     """
@@ -13,7 +14,7 @@ def load_embedding_model():
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
 
-    model=SentenceTransformer(MODEL_NAME)
+    model=SentenceTransformer(EMBEDDING_MODEL_NAME, local_files_only=True)
 
     return model
 
@@ -45,24 +46,60 @@ def normalize_embeddings(vectors):
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
     return vectors / norms
 
-def compare_embeddings(model, reference_truth, ai_generated):
+
+def find_similarity_score(vector1, vector2, metric="cosine"):
+
+    metric = metric.lower()
+
+    if metric == "cosine":
+
+        numerator = np.dot(vector1, vector2)
+
+        denominator = (
+            np.linalg.norm(vector1)
+            * np.linalg.norm(vector2)
+        )
+
+        return float(numerator / denominator)
+
+    elif metric == "dot":
+
+        return float(np.dot(vector1, vector2))
+
+    elif metric == "euclidean":
+
+        distance = np.linalg.norm(vector1 - vector2)
+
+        # Convert distance into similarity (0-1)
+        similarity = 1 / (1 + distance)
+
+        return float(similarity)
+
+    else:
+        raise ValueError(
+            f"Unsupported similarity metric: {metric}"
+        )
+
+def compare_embeddings(model, reference_truth, ai_generated, metric="cosine"):
     embeddings=embed_batch(model, [reference_truth, ai_generated])
     reference_embedding = embeddings[0]
     generated_embedding = embeddings[1]
 
-    similarity = np.dot(
+    similarity = find_similarity_score(
         reference_embedding,
-        generated_embedding
+        generated_embedding,
+        metric
     )
     # print(reference_embedding, '\n', generated_embedding)
     return {
         "similarity_score": float(similarity),
         "reference_embedding": reference_embedding,
-        "generated_embedding": generated_embedding
+        "generated_embedding": generated_embedding,
+        "metric":metric
     }
 
 if __name__=="__main__":
-    model = load_embedding_model()
+    em_model = load_embedding_model()
 
     test_cases = [
         (
@@ -82,9 +119,10 @@ if __name__=="__main__":
     for i, (reference, generated) in enumerate(test_cases, start=1):
 
         result = compare_embeddings(
-            model,
+            em_model,
             reference,
-            generated
+            generated, 
+            metric="cosine"
         )
 
         print("=" * 70)

@@ -1,7 +1,7 @@
 import torch
 import os
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
-
+from constants import *
 
 def load_deberta_model(model_name="cross-encoder/nli-deberta-v3-xsmall"):
     MODEL_NAME = model_name
@@ -53,7 +53,7 @@ def predict_nli(model, inputs):
 
 if __name__ == "__main__":
 
-    tokenizer, model = load_deberta_model()
+    tokenizer, model = load_deberta_model(DEBERTA_MODEL_NAME)
     
     test_cases = [
     # ---------------- ENTAILMENT ----------------
