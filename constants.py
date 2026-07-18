@@ -1,3 +1,4 @@
+GEMINI_CHAT_MODEL="gemini-3.5-flash"
 DEBERTA_MODEL_NAME="cross-encoder/nli-deberta-v3-xsmall"
 EMBEDDING_MODEL_NAME = "BAAI/bge-base-en-v1.5"
 SYSTEM_PROMPT = """You are an expert AI Evaluation Engine.

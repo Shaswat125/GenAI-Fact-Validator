@@ -5,6 +5,7 @@ import os
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from constants import GEMINI_CHAT_MODEL
 
 load_dotenv()
 
@@ -19,7 +20,7 @@ def generate_response(user_prompt: str, system_prompt: str, temperature: float) 
         )
         
         response = client.models.generate_content(
-            model="gemini-3.5-flash", 
+            model=GEMINI_CHAT_MODEL, 
             contents=user_prompt,
             config=config 
         )
@@ -80,18 +81,3 @@ base before generating an answer, helping reduce hallucinations and improve fact
 
 
     print(json.dumps(result, indent=4))
-
-    OUTPUT ="""{
-    "stars": 10,
-    "correctness_percent": 100,
-    "verdict": "PASS",
-    "hallucination": false,
-    "reasoning": "The AI answer is completely accurate, faithful to the context, and clearly explains what Retrieval-Augmented Generation is based on the provided reference. The minor paraphrasing ('reduce hallucinations and improve factual grounding' instead of 'improve factual accuracy') is highly accurate and does not introduce any ungrounded information.",
-    "strengths": [
-        "Perfect alignment with the reference context.",
-        "Clear and concise explanation.",
-        "No hallucinations or external unsupported facts introduced."
-    ],
-    "weaknesses": [],
-    "missing_information": []
-    }"""
