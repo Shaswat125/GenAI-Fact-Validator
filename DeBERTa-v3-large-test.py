@@ -2,16 +2,60 @@ import torch
 import os
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
-MODEL_NAME = "cross-encoder/nli-deberta-v3-xsmall"
 
-# Force completely offline mode
-os.environ["HF_HUB_OFFLINE"] = "1"
-os.environ["TRANSFORMERS_OFFLINE"] = "1"
+def load_deberta_model(model_name="cross-encoder/nli-deberta-v3-xsmall"):
+    MODEL_NAME = model_name
 
-tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME,  local_files_only=True)
-model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, local_files_only=True)
+    # Force completely offline mode
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
 
-test_cases = [
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME,  local_files_only=True)
+    model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, local_files_only=True)
+    return tokenizer, model
+
+def tokenize_text(tokenizer, premise, hypothesis):
+    """
+    Convert the premise and hypothesis into model inputs.
+    """
+
+    return tokenizer(
+        premise,
+        hypothesis,
+        return_tensors="pt",
+        truncation=True
+    )
+
+
+def predict_nli(model, inputs):
+    """
+    Run inference and return the prediction results.
+    """
+
+    with torch.no_grad():
+        logits = model(**inputs).logits
+
+    probabilities = torch.softmax(logits, dim=1)[0]
+
+    prediction_id = probabilities.argmax().item()
+    prediction = model.config.id2label[prediction_id]
+
+    scores = {
+        label: probabilities[idx].item()
+        for idx, label in model.config.id2label.items()
+    }
+
+    return {
+        "prediction": prediction,
+        "scores": scores
+    }
+
+
+if __name__ == "__main__":
+
+    tokenizer, model = load_deberta_model()
+    
+    test_cases = [
     # ---------------- ENTAILMENT ----------------
     (
         "A man is riding a bicycle through a busy street.",
@@ -79,32 +123,27 @@ test_cases = [
     ),
 ]
 
-import torch
+    for index, (premise, hypothesis) in enumerate(test_cases, start=1):
 
-for i, (premise, hypothesis) in enumerate(test_cases, start=1):
+        inputs = tokenize_text(
+            tokenizer,
+            premise,
+            hypothesis
+        )
 
-    inputs = tokenizer(
-        premise,
-        hypothesis,
-        return_tensors="pt",
-        truncation=True
-    )
+        result = predict_nli(
+            model,
+            inputs
+        )
 
-    with torch.no_grad():
-        logits = model(**inputs).logits
+        print("=" * 70)
+        print(f"Example {index}")
+        print(f"Premise    : {premise}")
+        print(f"Hypothesis : {hypothesis}")
+        print(f"Prediction : {result['prediction']}")
+        print()
 
-    probs = torch.softmax(logits, dim=1)[0]
+        for label, score in result["scores"].items():
+            print(f"{label:<15}: {score:.4f}")
 
-    pred_id = probs.argmax().item()
-    pred_label = model.config.id2label[pred_id]
-
-    print("=" * 70)
-    print(f"Example {i}")
-    print("Premise   :", premise)
-    print("Hypothesis:", hypothesis)
-    print(f"Prediction: {pred_label}")
-
-    for idx, label in model.config.id2label.items():
-        print(f"{label:15}: {probs[idx]:.4f}")
-
-    print('\n\n')
+        print()
